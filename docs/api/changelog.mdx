@@ -5,6 +5,16 @@ sidebar_label: Changelog
 
 Changes to the Public API and the Extensions API, newest first.
 
+## 2026-12-22
+
+**New features**
+
+- The `lock.deserted` lock event tells your extension that a lock was deserted, including during a hygiene opening
+  - You can add it to the subscription list of your manifest, the Webhooks tab or a session, and use it in the `types` filter of the event stream
+  - Extensions with no subscription list, or with `["*"]`, already received this event with `type: null`, except in sessions with their own list. They now receive it with `type: "lock.deserted"`
+  - `action_log.created` is unchanged: it still carries desertions with the `deserted` type
+  - Documentation: [Lock deserted](/api/extensions-api/extension-communication/lock-events#lock-deserted)
+
 ## 2026-11-26
 
 **New features**
