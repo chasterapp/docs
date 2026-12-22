@@ -90,7 +90,7 @@ Webhook payloads use the keyholder view of the lock: durations are included even
 
 ## Lock deserted
 
-A `lock.deserted` event tells your extension that the lock was deserted: it was archived while still running, usually by the wearer. It is also sent when this happens during a [hygiene opening](/api/extensions-api/interact-with-extensions/hygiene-opening).
+A `lock.deserted` event tells your extension that the status of the lock changed to `deserted`, usually because the wearer archived it while it was still running. It is also sent when this happens during a [hygiene opening](/api/extensions-api/interact-with-extensions/hygiene-opening).
 
 The `data` of a `lock.deserted` webhook:
 
@@ -111,9 +111,9 @@ The `data` of a `lock.deserted` webhook:
 ```
 
 - `payload` is always empty. The reason the wearer gave for deserting is not shared with extensions.
-- `user` is `null` when no user is attached to the desertion, for example when the lock ends because the wearer deleted their account.
-- The lock is no longer active when you receive the event. Commands that need an active lock, such as `lock.add-time` or `lock.pillory`, are refused with `lock-not-active`.
-- To know if a hygiene opening was in progress, subscribe to `temporary-opening.opened`, `temporary-opening.relocked` and `temporary-opening.late` too, and keep the last one you received for the session.
+- `role` is always `user`, but `user` is not always the wearer: Chaster support can also mark a lock as deserted. `user` is `null` when no user is attached to the desertion, for example when the wearer deleted their account.
+- While a lock is deserted, commands that need an active lock, such as `lock.add-time` or `lock.pillory`, are refused with `lock-not-active`.
+- To know if a hygiene opening was in progress, subscribe to `temporary-opening.opened`, `temporary-opening.relocked` and `temporary-opening.late` too. Webhooks can arrive late or out of order, so compare `seq`: the event with the highest `seq` below the one of `lock.deserted` gives the state at that moment. Use the [event stream](#read-the-event-stream) to recover events you missed.
 
 Desertion is visible in the lock history, so it is also sent as `action_log.created`, with `deserted` as the `type` of the action log, unless your extension turned that feed off.
 
