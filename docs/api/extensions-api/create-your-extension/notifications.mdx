@@ -46,7 +46,7 @@ You can declare up to 10 kinds. They apply as soon as the upload succeeds, even 
 :::caution
 An upload replaces your commands, queries, events and `invokeUrl`, so always send them too. If your extension has never had a manifest, also send `subscriptions`: without it, the first upload stops the lock events your webhook receives. `["*"]` keeps them all.
 
-If you upload with the API, send only the fields of [Upload a manifest](/api/extensions-api/extension-communication/manifest#upload-a-manifest): an upload refuses the `revision` that `GET .../manifest` returns, and an `invokeUrl` that is `null`.
+If you upload with the API, send only the fields of [Upload a manifest](/api/extensions-api/extension-communication/manifest#upload-a-manifest): before you send back the response of `GET .../manifest`, remove `revision`, `pendingReview` and every field whose value is `null`, also inside commands, queries and events.
 :::
 
 ## Send a notification
@@ -103,7 +103,7 @@ Notifications have no rate limit of their own.
 }
 ```
 
-Not every error has a `code`, and for a `400` the `message` is a list of the problems found.
+Not every error has a `code`. When fields are invalid (`400`), `message` is a list of the problems found.
 
 | Status | Code                        | Meaning                                                                       |
 | ------ | --------------------------- | ----------------------------------------------------------------------------- |
