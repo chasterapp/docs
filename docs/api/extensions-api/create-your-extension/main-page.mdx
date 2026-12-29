@@ -80,6 +80,8 @@ Notice that in the response of this request, the lock object is returned twice.
 - The field `lockForUser` is the lock object as it is visible by the user. For example, when the timer is hidden, the lock `endDate` is hidden from the wearer. You should return this object to the frontend.
 :::
 
+If the person opened your page from a [notification](/api/extensions-api/create-your-extension/notifications) of your extension, the response also has a `notification` field, with the data you sent.
+
 Once you get your response in your backend, you can return the information you need to the frontend.
 
 :::caution

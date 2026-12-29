@@ -19,7 +19,7 @@ The manifest lists three kinds of capabilities:
 
 Each capability has a JSON Schema. Chaster validates every input, output and payload against it, so the extensions that call yours can rely on the shape of the data.
 
-You do not need a manifest to call other extensions or to receive lock events. You need one to be called by other extensions or to emit typed events. A manifest can also set the default list of events your extension receives (see [Subscriptions](#subscriptions)); you can change that list for a single session with [session subscriptions](/api/extensions-api/extension-communication/lock-events#choose-which-events-you-receive).
+You do not need a manifest to call other extensions or to receive lock events. You need one to be called by other extensions or to emit typed events. A manifest can also declare the [notifications](#notifications) your extension sends to people, and set the default list of events your extension receives (see [Subscriptions](#subscriptions)); you can change that list for a single session with [session subscriptions](/api/extensions-api/extension-communication/lock-events#choose-which-events-you-receive).
 
 ## Upload a manifest
 
@@ -28,7 +28,7 @@ Upload the manifest from the **Manifest** tab of your extension in the Developer
 - `PUT /api/developers/extensions/:extensionId/manifest`: replace the manifest of your extension.
 - `GET /api/developers/extensions/:extensionId/manifest`: read the current manifest, its revision and any pending review.
 
-An upload replaces the whole manifest. A list you omit becomes empty, except `subscriptions` (see [Subscriptions](#subscriptions)), and an omitted `invokeUrl` is removed. Each applied upload increases the manifest `revision`.
+An upload replaces the whole manifest. If you omit `commands`, `queries` or `events`, that list becomes empty, and an omitted `invokeUrl` is removed. If you omit `subscriptions` or `notifications`, the current list is kept (see [Subscriptions](#subscriptions) for the first upload). Each applied upload increases the manifest `revision`.
 
 ### Before you upload
 
@@ -119,7 +119,7 @@ To receive every event of the lock except your own:
 
 Every id has the form `<your extension slug>.<name>`. The name uses lowercase letters, digits and dashes (kebab-case), up to 60 characters. You can only declare ids in your own namespace, and `lock.` is reserved for Chaster. Ids are unique, and a command cannot share its id with a query.
 
-Each list (`commands`, `queries`, `events`, `subscriptions`) holds at most 100 entries.
+Each list (`commands`, `queries`, `events`, `subscriptions`) holds at most 100 entries, and `notifications` at most 10.
 
 ### Commands
 
@@ -169,6 +169,32 @@ Subscriptions apply as soon as the upload succeeds. They are never held for mani
 Reading the manifest (`GET .../manifest` or the **Manifest** tab) returns `["*"]` when no subscriptions are set, so the JSON uploads back unchanged.
 
 You can also change subscriptions in the [Webhooks tab](/api/extensions-api/create-your-extension/webhooks#choose-the-events-you-receive), or for a single session. Sessions do not accept `"*"`: send `null` to return to the extension setting. See [Choose which events you receive](/api/extensions-api/extension-communication/lock-events#choose-which-events-you-receive).
+
+### Notifications
+
+The kinds of notification your extension sends to the wearer or the keyholder. People see their title and description in their notification settings, and turn them off by kind.
+
+```json
+{
+  "notifications": [
+    {
+      "id": "my-game.your-turn",
+      "title": "Your turn",
+      "description": "When the other player has finished their round"
+    }
+  ]
+}
+```
+
+| Field         | Description                                                                           |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `id`          | Notification id. Its name has up to 40 characters and cannot be `all`.                |
+| `title`       | Name of the kind, 1 to 60 characters.                                                 |
+| `description` | Optional. Up to 200 characters.                                                       |
+
+The list applies as soon as the upload succeeds. It is never held for manifest review, even when another change of the same upload is. Omitting it keeps the current list, and an empty list (`[]`) clears it. It has no prerequisites.
+
+To send a notification, see [Notifications](/api/extensions-api/create-your-extension/notifications).
 
 ### Invoke URL
 
