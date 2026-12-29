@@ -6,7 +6,7 @@ sidebar_label: Notifications
 Your extension can send a notification to the wearer or the keyholder of a running lock. The person receives it in Chaster (the bell), as a push notification and as a Discord message, according to their own settings.
 
 :::info
-Notifications are being rolled out progressively. For a person who does not have them yet, your request is accepted with the same `202` response, but nothing is delivered.
+Notifications are being rolled out progressively. Until the rollout starts, the request returns `404`. After that, for a person who does not have them yet, your request is accepted with the same `202` response, but nothing is delivered.
 :::
 
 ## Notification or custom log?
