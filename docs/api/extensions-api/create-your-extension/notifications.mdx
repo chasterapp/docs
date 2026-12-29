@@ -20,8 +20,11 @@ A notification adds nothing to the lock history, and other extensions do not rec
 
 Declare each kind of notification in the `notifications` list of your [manifest](/api/extensions-api/extension-communication/manifest). People turn your notifications on and off by kind, so they see the title and description in their settings.
 
+In the Developer Interface, open the **Manifest** tab of your extension. **Manifest JSON** holds your current manifest: add `notifications` to it, keep the rest, then click **Upload manifest**.
+
 ```json
 {
+  "subscriptions": ["*"],
   "notifications": [
     {
       "id": "my-game.your-turn",
@@ -34,19 +37,23 @@ Declare each kind of notification in the `notifications` list of your [manifest]
 
 | Field         | Description                                                                                                                             |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | `<your extension slug>.<name>`. The name uses lowercase letters, digits and dashes, up to 40 characters, and cannot be `all`. |
-| `title`       | Name of the kind, 1 to 60 characters.                                                                                                   |
+| `id`          | `<your extension slug>.<name>`, unique in the list. The name uses words of lowercase letters and digits, separated by single dashes, up to 40 characters, and cannot be `all`. |
+| `title`       | Name of the kind, 1 to 60 characters, not only spaces.                                                                                  |
 | `description` | Optional. Up to 200 characters.                                                                                                         |
 
 You can declare up to 10 kinds. They apply as soon as the upload succeeds, even on a published extension.
 
 :::caution
-An upload replaces your commands, queries, events and `invokeUrl`. If your extension already has a manifest, read it first, add `notifications` to it, then upload the whole manifest. See [Upload a manifest](/api/extensions-api/extension-communication/manifest#upload-a-manifest).
+An upload replaces your commands, queries, events and `invokeUrl`, so always send them too. If your extension has never had a manifest, also send `subscriptions`: without it, the first upload stops the lock events your webhook receives. `["*"]` keeps them all.
+
+If you upload with the API, send only the fields of [Upload a manifest](/api/extensions-api/extension-communication/manifest#upload-a-manifest): an upload refuses the `revision` that `GET .../manifest` returns, and an `invokeUrl` that is `null`.
 :::
 
 ## Send a notification
 
 - `POST /api/extensions/sessions/:sessionId/notifications`
+
+`:sessionId` is the `sessionId` of the [session](/api/extensions-api/sessions), not its `_id`.
 
 Call it from your backend with your developer token, as described in [Authentication](/api/extensions-api/authentication).
 
@@ -65,7 +72,7 @@ Call it from your backend with your developer token, as described in [Authentica
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `kind`           | The id of a kind declared in your manifest.                                                                        |
 | `userId`         | The Chaster user id of the current wearer or keyholder of the lock.                                                |
-| `title`          | 1 to 100 characters.                                                                                               |
+| `title`          | 1 to 100 characters, not only spaces.                                                                              |
 | `message`        | Optional. Up to 500 characters. A push notification shows the first 120.                                           |
 | `data`           | Optional. A JSON object of up to 4 KB, returned to you when the person [opens the notification](#know-which-notification-was-opened). |
 | `idempotencyKey` | 1 to 200 characters, unique in your extension. See [Retry safely](#retry-safely).                                  |
@@ -86,7 +93,15 @@ A `202` means that Chaster accepted the notification. It does not mean that the 
 
 ### Errors
 
-Refused requests have the usual `{ "statusCode", "code", "message" }` body.
+```json
+{
+  "statusCode": 422,
+  "code": "user-not-on-lock",
+  "message": "This user is not the wearer or the keyholder of the lock"
+}
+```
+
+Not every error has a `code`, and for a `400` the `message` is a list of the problems found.
 
 | Status | Code                        | Meaning                                                                       |
 | ------ | --------------------------- | ----------------------------------------------------------------------------- |
@@ -124,7 +139,7 @@ Use `data` to show the right screen, such as the round or the conversation the n
 
 - `notification` is missing when the person opened your page any other way. `data` is missing when you sent none.
 - `id` is the one you received when you sent the notification.
-- Each exchange of the same token returns the same `notification`. If you act on it, act once per `id`: keep the ids you have already handled.
+- Each exchange of the same token returns the same `notification`, up to 30 days after you sent it. After that, the notification still opens your page, without the field. If you act on it, act once per `id`: keep the ids you have already handled.
 - If your extension is running in a live session in the window that opens the notification, your page stays as it is and does not receive the `notification`. The person returns to the live session.
 - Do not count on `notification` to know what is unread: a person can open your page without the notification, or open it from another device.
 

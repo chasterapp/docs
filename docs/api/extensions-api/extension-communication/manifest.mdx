@@ -166,16 +166,17 @@ On the **first** manifest upload of your extension, omitting `subscriptions` set
 
 Subscriptions apply as soon as the upload succeeds. They are never held for manifest review.
 
-Reading the manifest (`GET .../manifest` or the **Manifest** tab) returns `["*"]` when no subscriptions are set, so the JSON uploads back unchanged.
+Reading the manifest (`GET .../manifest` or the **Manifest** tab) returns `["*"]` when no subscriptions are set, so the subscriptions upload back unchanged.
 
 You can also change subscriptions in the [Webhooks tab](/api/extensions-api/create-your-extension/webhooks#choose-the-events-you-receive), or for a single session. Sessions do not accept `"*"`: send `null` to return to the extension setting. See [Choose which events you receive](/api/extensions-api/extension-communication/lock-events#choose-which-events-you-receive).
 
 ### Notifications
 
-The kinds of notification your extension sends to the wearer or the keyholder. People see their title and description in their notification settings, and turn them off by kind.
+The kinds of notification your extension sends to the wearer or the keyholder. People see their title and description in their notification settings, and turn them off by kind. This example is for an extension that receives every lock event: keep your own [`subscriptions`](#subscriptions).
 
 ```json
 {
+  "subscriptions": ["*"],
   "notifications": [
     {
       "id": "my-game.your-turn",
@@ -188,8 +189,8 @@ The kinds of notification your extension sends to the wearer or the keyholder. P
 
 | Field         | Description                                                                           |
 | ------------- | ------------------------------------------------------------------------------------- |
-| `id`          | Notification id. Its name has up to 40 characters and cannot be `all`.                |
-| `title`       | Name of the kind, 1 to 60 characters.                                                 |
+| `id`          | Notification id, unique in the list. Its name has up to 40 characters and cannot be `all`. |
+| `title`       | Name of the kind, 1 to 60 characters, not only spaces.                                |
 | `description` | Optional. Up to 200 characters.                                                       |
 
 The list applies as soon as the upload succeeds. It is never held for manifest review, even when another change of the same upload is. Omitting it keeps the current list, and an empty list (`[]`) clears it. It has no prerequisites.
