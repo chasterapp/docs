@@ -5,6 +5,16 @@ sidebar_label: Changelog
 
 Changes to the Public API and the Extensions API, newest first.
 
+## 2026-12-30
+
+**New features**
+
+- Your extension can send notifications to the wearer or the keyholder of a running lock: `POST /api/extensions/sessions/:sessionId/notifications`
+  - Declare each kind in the new `notifications` list of your manifest. The list applies at once, and omitting it keeps the current one
+  - When the person opens the notification, `GET /api/extensions/auth/sessions/:mainToken` returns a `notification` field with its `id`, `kind` and `data`
+  - They are being rolled out progressively: until a person has them, your request is accepted but nothing is delivered
+  - Documentation: [Notifications](/api/extensions-api/create-your-extension/notifications)
+
 ## 2026-12-22
 
 **New features**

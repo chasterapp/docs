@@ -1,0 +1,148 @@
+---
+title: Notifications
+sidebar_label: Notifications
+---
+
+Your extension can send a notification to the wearer or the keyholder of a running lock. The person receives it in Chaster (the bell), as a push notification and as a Discord message, according to their own settings.
+
+:::info
+Notifications are being rolled out progressively. Until the rollout starts, the request returns `404`. After that, for a person who does not have them yet, your request is accepted with the same `202` response, but nothing is delivered.
+:::
+
+## Notification or custom log?
+
+- Send a **notification** when one person should know something now, such as a new message or their turn in a game. Only that person sees it.
+- Create a [custom log](/api/extensions-api/create-your-extension/custom-logs) when something happened on the lock and belongs in its history. Everyone who can see the lock history sees it.
+
+A notification adds nothing to the lock history, and other extensions do not receive it.
+
+## Declare your notifications
+
+Declare each kind of notification in the `notifications` list of your [manifest](/api/extensions-api/extension-communication/manifest). People turn your notifications on and off by kind, so they see the title and description in their settings.
+
+In the Developer Interface, open the **Manifest** tab of your extension. **Manifest JSON** holds your current manifest: add `notifications` to it, keep the rest, then click **Upload manifest**.
+
+```json
+{
+  "subscriptions": ["*"],
+  "notifications": [
+    {
+      "id": "my-game.your-turn",
+      "title": "Your turn",
+      "description": "When the other player has finished their round"
+    }
+  ]
+}
+```
+
+| Field         | Description                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | `<your extension slug>.<name>`, unique in the list. The name uses words of lowercase letters and digits, separated by single dashes, up to 40 characters, and cannot be `all`. |
+| `title`       | Name of the kind, 1 to 60 characters, not only spaces.                                                                                  |
+| `description` | Optional. Up to 200 characters.                                                                                                         |
+
+You can declare up to 10 kinds. They apply as soon as the upload succeeds, even on a published extension.
+
+:::caution
+An upload replaces your commands, queries, events and `invokeUrl`, so always send them too. If your extension has never had a manifest, also send `subscriptions`: without it, the first upload stops the lock events your webhook receives. `["*"]` keeps them all.
+
+If you upload with the API, send only the fields of [Upload a manifest](/api/extensions-api/extension-communication/manifest#upload-a-manifest): before you send back the response of `GET .../manifest`, remove `revision` and `pendingReview`, then `invokeUrl`, `inputSchema` and `outputSchema` where they are `null`. Leave the content of your schemas as it is.
+:::
+
+## Send a notification
+
+- `POST /api/extensions/sessions/:sessionId/notifications`
+
+`:sessionId` is the `sessionId` of the [session](/api/extensions-api/sessions), not its `_id`.
+
+Call it from your backend with your developer token, as described in [Authentication](/api/extensions-api/authentication).
+
+```json
+{
+  "kind": "my-game.your-turn",
+  "userId": "61ab418278f9ee05d1aff62a",
+  "title": "It is your turn",
+  "message": "Your keyholder played the queen of hearts.",
+  "data": { "roundId": "42" },
+  "idempotencyKey": "round-42-turn-3"
+}
+```
+
+| Field            | Description                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `kind`           | The id of a kind declared in your manifest.                                                                        |
+| `userId`         | The Chaster user id of the current wearer or keyholder of the lock.                                                |
+| `title`          | 1 to 100 characters, not only spaces.                                                                              |
+| `message`        | Optional. Up to 500 characters. A push notification shows the first 120.                                           |
+| `data`           | Optional. A JSON object of up to 4 KB, returned to you when the person [opens the notification](#know-which-notification-was-opened). |
+| `idempotencyKey` | 1 to 200 characters, unique in your extension. See [Retry safely](#retry-safely).                                  |
+
+To find the ids, [fetch the session](/api/extensions-api/sessions#fetch-one-session): in the response, the wearer's id is `session.lock.user._id` and the keyholder's id is `session.lock.keyholder._id`. When a person opens your main page, their id is the `userId` of the [session information](/api/extensions-api/create-your-extension/main-page#fetch-session-information).
+
+`title` and `message` are plain text, shown as you write them. A push notification can show both on the person's lock screen.
+
+### Response
+
+The response is `202`:
+
+```json
+{ "id": "66b0c1d2e3f4a5b6c7d8e9f0" }
+```
+
+A `202` means that Chaster accepted the notification. It does not mean that the person saw it: they may have turned off this kind, or every notification of your extension. The response never tells you which.
+
+Notifications have no rate limit of their own.
+
+### Errors
+
+```json
+{
+  "statusCode": 422,
+  "code": "user-not-on-lock",
+  "message": "This user is not the wearer or the keyholder of the lock"
+}
+```
+
+Not every error has a `code`. When fields are invalid (`400`), `message` is a list of the problems found.
+
+| Status | Code                        | Meaning                                                                       |
+| ------ | --------------------------- | ----------------------------------------------------------------------------- |
+| 400    |                             | A field is missing or invalid.                                                |
+| 403    | `CONSENT_REQUIRED`          | Your extension uses AI and the wearer has not agreed to it.                   |
+| 404    |                             | The session does not exist, or your extension is no longer on the lock.       |
+| 422    | `unknown-notification-kind` | The kind is not in your manifest.                                             |
+| 422    | `lock-not-running`          | The lock is not running.                                                      |
+| 422    | `user-not-on-lock`          | The person is not the current wearer or keyholder of the lock.                |
+| 503    | `notification-not-queued`   | Chaster could not send the notification now. Retry with the same `idempotencyKey`. |
+
+### Retry safely
+
+Give each notification its own `idempotencyKey`, for example the id of the message in your database. Sending again with the same key returns the same `id` and does not notify the person twice, so you can always retry after a timeout or a `5xx` response. Chaster remembers a key for 30 days.
+
+A retry never changes the first notification: if you send a different text with a key you already used, the first text stays.
+
+## Know which notification was opened
+
+When the person opens the notification, Chaster opens your [main page](/api/extensions-api/create-your-extension/main-page) with a new main page token. When your backend exchanges it with `GET /api/extensions/auth/sessions/:mainToken`, the response has a `notification` field next to `role` and `session`:
+
+```json
+{
+  "role": "wearer",
+  "notification": {
+    "id": "66b0c1d2e3f4a5b6c7d8e9f0",
+    "kind": "my-game.your-turn",
+    "data": { "roundId": "42" }
+  },
+  ...
+}
+```
+
+Use `data` to show the right screen, such as the round or the conversation the notification is about.
+
+- `notification` is missing when the person opened your page any other way. `data` is missing when you sent none.
+- `id` is the one you received when you sent the notification.
+- Each exchange of the same token returns the same `notification`, up to 30 days after you sent it. After that, the notification still opens your page, without the field. If you act on it, act once per `id`: keep the ids you have already handled.
+- If your extension is running in a live session in the window that opens the notification, your page stays as it is and does not receive the `notification`. The person returns to the live session.
+- Do not count on `notification` to know what is unread: a person can open your page without the notification, or open it from another device.
+
+If your extension has no main page, the notification opens the lock.
